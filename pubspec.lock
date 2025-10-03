@@ -78,6 +78,15 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  flutter_dynamic_icon:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: master
+      resolved-ref: "7aa7d11fc066502395d7cfff97e7023ed4909826"
+      url: "https://github.com/tastelessjolt/flutter_dynamic_icon.git"
+    source: git
+    version: "2.1.0"
   flutter_lints:
     dependency: "direct dev"
     description:

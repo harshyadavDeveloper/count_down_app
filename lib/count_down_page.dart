@@ -313,39 +313,41 @@ class _CountdownPageState extends State<CountdownPage> {
 // Background task callback
 @pragma('vm:entry-point')
 void callbackDispatcher() {
-  Workmanager().executeTask((task, inputData) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final savedDateString = prefs.getString("targetDate");
+  Workmanager().executeTask(
+    (task, inputData) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final savedDateString = prefs.getString("targetDate");
 
-      if (savedDateString != null) {
-        final savedDate = DateTime.tryParse(savedDateString);
-        if (savedDate != null && savedDate.isAfter(DateTime.now())) {
-          final now = DateTime.now();
-          final difference = savedDate.difference(now);
-          final days = difference.inDays;
-          final hours = difference.inHours % 24;
-          final minutes = difference.inMinutes % 60;
+        if (savedDateString != null) {
+          final savedDate = DateTime.tryParse(savedDateString);
+          if (savedDate != null && savedDate.isAfter(DateTime.now())) {
+            final now = DateTime.now();
+            final difference = savedDate.difference(now);
+            final days = difference.inDays;
+            final hours = difference.inHours % 24;
+            final minutes = difference.inMinutes % 60;
 
-          // Update widget
-          await HomeWidget.saveWidgetData<int>('days', days);
-          await HomeWidget.saveWidgetData<int>('hours', hours);
-          await HomeWidget.saveWidgetData<int>('minutes', minutes);
-          await HomeWidget.saveWidgetData<String>(
-              'target_date', savedDate.toLocal().toString().split('.')[0]);
+            // Update widget
+            await HomeWidget.saveWidgetData<int>('days', days);
+            await HomeWidget.saveWidgetData<int>('hours', hours);
+            await HomeWidget.saveWidgetData<int>('minutes', minutes);
+            await HomeWidget.saveWidgetData<String>(
+                'target_date', savedDate.toLocal().toString().split('.')[0]);
 
-          await HomeWidget.updateWidget(
-            name: 'CountdownWidgetProvider',
-            iOSName: 'CountdownWidget',
-          );
+            await HomeWidget.updateWidget(
+              name: 'CountdownWidgetProvider',
+              iOSName: 'CountdownWidget',
+            );
 
-          debugPrint("Background widget update: $days days remaining");
+            debugPrint("Background widget update: $days days remaining");
+          }
         }
+        return Future.value(true);
+      } catch (e) {
+        debugPrint("Background task error: $e");
+        return Future.value(false);
       }
-      return Future.value(true);
-    } catch (e) {
-      debugPrint("Background task error: $e");
-      return Future.value(false);
-    }
-  });
+    },
+  );
 }
