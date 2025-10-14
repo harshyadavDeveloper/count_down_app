@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
-import 'package:home_widget/home_widget.dart';
+import 'package:flutter_app_badge_control/flutter_app_badge_control.dart';
 
 class CountdownPage extends StatefulWidget {
   const CountdownPage({super.key});
@@ -31,11 +31,11 @@ class _CountdownPageState extends State<CountdownPage> {
     );
   }
 
-  /// Schedule daily widget update
-  Future<void> _scheduleDailyWidgetUpdate() async {
+  /// Schedule daily badge update
+  Future<void> _scheduleDailyBadgeUpdate() async {
     await Workmanager().registerPeriodicTask(
-      "widgetUpdate",
-      "updateHomeWidget",
+      "badgeUpdate",
+      "updateAppBadge",
       frequency: const Duration(hours: 24),
       constraints: Constraints(
         networkType: NetworkType.not_required,
@@ -58,7 +58,8 @@ class _CountdownPageState extends State<CountdownPage> {
       } else if (savedDate != null) {
         // Date has passed, clear it
         await prefs.remove("targetDate");
-        await Workmanager().cancelByUniqueName("widgetUpdate");
+        await Workmanager().cancelByUniqueName("badgeUpdate");
+        await _clearBadge();
       }
     }
   }
@@ -68,40 +69,41 @@ class _CountdownPageState extends State<CountdownPage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString("targetDate", date.toIso8601String());
 
-    // Schedule daily widget updates
-    await _scheduleDailyWidgetUpdate();
+    // Schedule daily badge updates
+    await _scheduleDailyBadgeUpdate();
 
-    // Update widget immediately
-    await _updateHomeWidget();
+    // Update badge immediately
+    await _updateAppBadge();
   }
 
-  /// Update home screen widget with countdown
-  Future<void> _updateHomeWidget() async {
+  /// Update app badge with remaining days
+  Future<void> _updateAppBadge() async {
     if (targetDate == null) return;
 
     final now = DateTime.now();
     final difference = targetDate!.difference(now);
     final days = difference.inDays;
-    final hours = difference.inHours % 24;
-    final minutes = difference.inMinutes % 60;
 
     try {
-      // Save data for widget
-      await HomeWidget.saveWidgetData<int>('days', days);
-      await HomeWidget.saveWidgetData<int>('hours', hours);
-      await HomeWidget.saveWidgetData<int>('minutes', minutes);
-      await HomeWidget.saveWidgetData<String>(
-          'target_date', targetDate!.toLocal().toString().split('.')[0]);
-
-      // Update widget
-      await HomeWidget.updateWidget(
-        name: 'CountdownWidgetProvider', // Android
-        iOSName: 'CountdownWidget', // iOS
-      );
-
-      debugPrint("Widget updated: $days days, $hours hours, $minutes minutes");
+      if (days > 0) {
+        await FlutterAppBadgeControl.updateBadgeCount(days);
+        debugPrint("Badge updated: $days days remaining");
+      } else {
+        await FlutterAppBadgeControl.removeBadge();
+        debugPrint("Badge cleared: countdown finished");
+      }
     } catch (e) {
-      debugPrint('Failed to update widget: $e');
+      debugPrint('Failed to update badge: $e');
+    }
+  }
+
+  /// Clear app badge
+  Future<void> _clearBadge() async {
+    try {
+      await FlutterAppBadgeControl.removeBadge();
+      debugPrint("Badge cleared");
+    } catch (e) {
+      debugPrint('Failed to clear badge: $e');
     }
   }
 
@@ -124,6 +126,7 @@ class _CountdownPageState extends State<CountdownPage> {
         if (remaining.isNegative) {
           timer?.cancel();
           remaining = Duration.zero;
+          _clearBadge();
         }
       });
     });
@@ -162,7 +165,6 @@ class _CountdownPageState extends State<CountdownPage> {
       DateTime finalDateTime;
 
       if (shouldPickTime == true) {
-        // User wants to pick a time
         final pickedTime = await showTimePicker(
           context: context,
           initialTime: TimeOfDay.now(),
@@ -275,25 +277,26 @@ class _CountdownPageState extends State<CountdownPage> {
               ),
               const SizedBox(height: 20),
 
-              // Widget info
+              // Badge info
               Container(
                 padding: const EdgeInsets.all(12),
                 margin: const EdgeInsets.symmetric(horizontal: 20),
                 decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
+                  color: Colors.red.shade50,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.blue.shade200),
+                  border: Border.all(color: Colors.red.shade200),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.widgets, color: Colors.blue.shade700),
+                    Icon(Icons.notifications_active,
+                        color: Colors.red.shade700),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        "Add home screen widget to see countdown!",
+                        "App badge shows remaining days: $days",
                         style: TextStyle(
-                          color: Colors.blue.shade700,
+                          color: Colors.red.shade700,
                           fontSize: 14,
                         ),
                         textAlign: TextAlign.center,
@@ -325,22 +328,14 @@ void callbackDispatcher() {
             final now = DateTime.now();
             final difference = savedDate.difference(now);
             final days = difference.inDays;
-            final hours = difference.inHours % 24;
-            final minutes = difference.inMinutes % 60;
 
-            // Update widget
-            await HomeWidget.saveWidgetData<int>('days', days);
-            await HomeWidget.saveWidgetData<int>('hours', hours);
-            await HomeWidget.saveWidgetData<int>('minutes', minutes);
-            await HomeWidget.saveWidgetData<String>(
-                'target_date', savedDate.toLocal().toString().split('.')[0]);
-
-            await HomeWidget.updateWidget(
-              name: 'CountdownWidgetProvider',
-              iOSName: 'CountdownWidget',
-            );
-
-            debugPrint("Background widget update: $days days remaining");
+            // Update badge
+            if (days > 0) {
+              await FlutterAppBadgeControl.updateBadgeCount(days);
+              debugPrint("Background badge update: $days days");
+            } else {
+              await FlutterAppBadgeControl.removeBadge();
+            }
           }
         }
         return Future.value(true);
